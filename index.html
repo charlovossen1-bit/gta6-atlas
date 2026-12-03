@@ -2,38 +2,415 @@
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GTA 6 Atlas</title>
 
 <style>
-body{
-    margin:0;
-    background:#0b1020;
-    color:white;
-    font-family:Arial,sans-serif;
-    text-align:center;
+body{margin:0;background:#0b1020;color:white;font-family:Arial}
+header{padding:15px;background:#111827}
+h1{margin:0;color:#22c55e}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+input,select,button{padding:8px;border-radius:6px;border:none}
+button{cursor:pointer}
+#mapwrap{position:relative;max-width:1400px;margin:auto}
+#map{width:100%;display:block}
+.marker{
+position:absolute;
+width:18px;
+height:18px;
+border-radius:50%;
+border:2px solid white;
+cursor:pointer;
+transform:translate(-50%,-50%);
+}
+.vehicle{background:#f97316}
+.money{background:#eab308}
+.mystery{background:#a855f7}
+.collectible{background:#22c55e}
+.research{background:#3b82f6}
+
+#modal{
+display:none;
+position:fixed;
+inset:0;
+background:rgba(0,0,0,.8);
+align-items:center;
+justify-content:center;
 }
 
-h1{
-    color:#22c55e;
+#form{
+background:#1f2937;
+padding:20px;
+width:90%;
+max-width:500px;
+border-radius:10px;
 }
 
-img{
-    width:95%;
-    max-width:1200px;
-    margin:20px auto;
-    display:block;
-    border-radius:12px;
+#form input,
+#form textarea,
+#form select{
+width:100%;
+margin-bottom:10px;
+padding:10px;
+box-sizing:border-box;
+}
+
+#details{
+position:fixed;
+inset:0;
+display:none;
+background:rgba(0,0,0,.75);
+align-items:center;
+justify-content:center;
+}
+
+#detailsBox{
+background:#1f2937;
+padding:20px;
+max-width:500px;
+width:90%;
+border-radius:10px;
 }
 </style>
 </head>
+
 <body>
 
+<header>
 <h1>🚗 GTA 6 Atlas</h1>
 
-<p>Interactieve kaart in aanbouw</p>
+<div class="controls">
 
-<img src="Leonida_Map_Poster.jpg" alt="Leonida map">
+<input id="search" placeholder="Zoeken...">
+
+<select id="regionFilter">
+<option value="">Alle regio's</option>
+<option>Vice City</option>
+<option>Leonida Keys</option>
+<option>Grassrivers</option>
+<option>Port Gellhorn</option>
+<option>Ambrosia</option>
+<option>Mount Kalaga National Park</option>
+<option>Lummox County</option>
+<option>Offshore / Ocean</option>
+</select>
+
+<select id="categoryFilter">
+<option value="">Alle categorieën</option>
+<option value="vehicle">🚗 Voertuigen</option>
+<option value="money">💰 Loot & Geld</option>
+<option value="mystery">👽 Mysteries</option>
+<option value="collectible">🎁 Collectibles</option>
+<option value="research">🔍 Onderzoek</option>
+</select>
+
+<label>
+<input type="checkbox" id="openOnly">
+Niet bezocht
+</label>
+
+<button onclick="exportMarkers()">Export</button>
+
+</div>
+</header>
+
+<div id="mapwrap">
+
+<img id="map" src="Leonida_Map_Poster.jpg">
+
+</div>
+
+<div id="modal">
+<div id="form">
+
+<h2>Nieuwe Marker</h2>
+
+<input id="mName" placeholder="Naam">
+
+<select id="mCategory">
+<option value="vehicle">🚗 Voertuigen</option>
+<option value="money">💰 Loot & Geld</option>
+<option value="mystery">👽 Mysteries</option>
+<option value="collectible">🎁 Collectibles</option>
+<option value="research">🔍 Onderzoek</option>
+</select>
+
+<input id="mSub" placeholder="Subtype">
+
+<select id="mRegion">
+<option>Vice City</option>
+<option>Leonida Keys</option>
+<option>Grassrivers</option>
+<option>Port Gellhorn</option>
+<option>Ambrosia</option>
+<option>Mount Kalaga National Park</option>
+<option>Lummox County</option>
+<option>Offshore / Ocean</option>
+</select>
+
+<textarea id="mDesc" placeholder="Beschrijving"></textarea>
+
+<select id="mPriority">
+<option>1</option>
+<option>2</option>
+<option>3</option>
+<option>4</option>
+<option selected>5</option>
+</select>
+
+<label>
+<input type="checkbox" id="mVisited">
+Bezocht
+</label>
+
+<br><br>
+
+<button onclick="saveMarker()">Opslaan</button>
+<button onclick="closeModal()">Annuleren</button>
+
+</div>
+</div>
+
+<div id="details">
+<div id="detailsBox"></div>
+</div>
+
+<script>
+
+let markers =
+JSON.parse(localStorage.getItem("gta6atlas") || "[]");
+
+let posX=0;
+let posY=0;
+
+const map =
+document.getElementById("map");
+
+const mapwrap =
+document.getElementById("mapwrap");
+
+map.addEventListener("click", e => {
+
+const rect =
+map.getBoundingClientRect();
+
+posX =
+((e.clientX-rect.left)/rect.width)*100;
+
+posY =
+((e.clientY-rect.top)/rect.height)*100;
+
+document.getElementById("modal").style.display="flex";
+
+});
+
+function closeModal(){
+document.getElementById("modal").style.display="none";
+}
+
+function saveMarker(){
+
+markers.push({
+
+id:Date.now(),
+
+name:mName.value,
+
+category:mCategory.value,
+
+sub:mSub.value,
+
+region:mRegion.value,
+
+desc:mDesc.value,
+
+priority:mPriority.value,
+
+visited:mVisited.checked,
+
+x:posX,
+
+y:posY
+
+});
+
+saveAll();
+
+closeModal();
+
+render();
+
+}
+
+function saveAll(){
+localStorage.setItem(
+"gta6atlas",
+JSON.stringify(markers)
+);
+}
+
+function deleteMarker(id){
+
+if(!confirm("Marker verwijderen?")) return;
+
+markers =
+markers.filter(
+m=>m.id!==id
+);
+
+saveAll();
+
+render();
+
+}
+
+function render(){
+
+document
+.querySelectorAll(".marker")
+.forEach(m=>m.remove());
+
+let search =
+document
+.getElementById("search")
+.value
+.toLowerCase();
+
+let region =
+document
+.getElementById("regionFilter")
+.value;
+
+let category =
+document
+.getElementById("categoryFilter")
+.value;
+
+let openOnly =
+document
+.getElementById("openOnly")
+.checked;
+
+markers.forEach(m=>{
+
+let text =
+(
+m.name +
+m.region +
+m.desc +
+m.sub
+)
+.toLowerCase();
+
+if(search && !text.includes(search)) return;
+if(region && m.region!==region) return;
+if(category && m.category!==category) return;
+if(openOnly && m.visited) return;
+
+let div =
+document.createElement("div");
+
+div.className =
+"marker " + m.category;
+
+div.style.left =
+m.x + "%";
+
+div.style.top =
+m.y + "%";
+
+div.onclick = function(ev){
+
+ev.stopPropagation();
+
+showMarker(m);
+
+};
+
+mapwrap.appendChild(div);
+
+});
+
+}
+
+function showMarker(m){
+
+document.getElementById("details").style.display="flex";
+
+document.getElementById("detailsBox").innerHTML = `
+<h2>${m.name}</h2>
+
+<p><b>Regio:</b> ${m.region}</p>
+
+<p><b>Categorie:</b> ${m.category}</p>
+
+<p><b>Subtype:</b> ${m.sub}</p>
+
+<p><b>Prioriteit:</b> ${m.priority}</p>
+
+<p><b>Status:</b>
+${m.visited ? '✅ Bezocht':'❌ Niet bezocht'}
+</p>
+
+<p>${m.desc}</p>
+
+<button onclick="deleteMarker(${m.id})">
+Verwijderen
+</button>
+
+<button onclick="
+document.getElementById('details').style.display='none'
+">
+Sluiten
+</button>
+`;
+
+}
+
+function exportMarkers(){
+
+const blob =
+new Blob(
+[
+JSON.stringify(markers,null,2)
+],
+{
+type:"application/json"
+}
+);
+
+const a =
+document.createElement("a");
+
+a.href =
+URL.createObjectURL(blob);
+
+a.download =
+"gta6-atlas-backup.json";
+
+a.click();
+
+}
+
+document
+.getElementById("search")
+.oninput = render;
+
+document
+.getElementById("regionFilter")
+.onchange = render;
+
+document
+.getElementById("categoryFilter")
+.onchange = render;
+
+document
+.getElementById("openOnly")
+.onchange = render;
+
+render();
+
+</script>
 
 </body>
 </html>
