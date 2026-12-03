@@ -3,34 +3,122 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GTA6 Atlas</title>
+<title>GTA 6 Atlas</title>
+
 <style>
 body{
+    margin:0;
     background:#0f172a;
     color:white;
     font-family:Arial,sans-serif;
-    text-align:center;
-    padding:50px;
 }
+
+header{
+    background:#111827;
+    padding:20px;
+    text-align:center;
+    border-bottom:2px solid #22c55e;
+}
+
 h1{
+    margin:0;
     color:#22c55e;
+}
+
+.dashboard{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+    gap:15px;
+    padding:20px;
+}
+
+.card{
+    background:#1f2937;
+    border-radius:12px;
+    padding:20px;
+    text-align:center;
+}
+
+.map{
+    margin:20px;
+    border:2px solid #22c55e;
+    border-radius:12px;
+    padding:30px;
+    text-align:center;
+}
+
+button{
+    background:#22c55e;
+    border:none;
+    padding:12px 20px;
+    border-radius:8px;
+    cursor:pointer;
+    font-weight:bold;
+}
+
+button:hover{
+    background:#16a34a;
 }
 </style>
 </head>
 <body>
 
-<h1>GTA 6 Atlas</h1>
+<header>
+    <h1>🚗 GTA 6 Atlas</h1>
+    <p>Persoonlijke kaart voor Rare Cars, Easter Eggs, Collectibles & Money Routes</p>
+</header>
 
-<p>De website werkt ✅</p>
+<div class="dashboard">
 
-<p>Binnenkort hier:</p>
+    <div class="card">
+        <h2>🚗 Rare Cars</h2>
+        <p>0 locaties</p>
+    </div>
 
-<ul style="display:inline-block;text-align:left;">
-<li>🚗 Rare Cars</li>
-<li>👽 Easter Eggs</li>
-<li>🎁 Collectibles</li>
-<li>💰 Geld Verdienen</li>
-</ul>
+    <div class="card">
+        <h2>👽 Easter Eggs</h2>
+        <p>0 locaties</p>
+    </div>
+
+    <div class="card">
+        <h2>🎁 Collectibles</h2>
+        <p>0 locaties</p>
+    </div>
+
+    <div class="card">
+        <h2>💰 Money Routes</h2>
+        <p>0 locaties</p>
+    </div>
+
+</div>
+
+<div class="map">
+    <h2>🗺️ Leonida Map</h2>
+    <p>Volgende versie krijgt interactieve markers.</p>
+
+    <button onclick="addLocation()">
+        Nieuwe locatie toevoegen
+    </button>
+
+    <div id="locations"></div>
+</div>
+
+<script>
+function addLocation(){
+    const name = prompt("Naam locatie:");
+
+    if(!name) return;
+
+    const div = document.createElement("div");
+
+    div.innerHTML =
+      "<p>📍 " + name + "</p>";
+
+    document
+        .getElementById("locations")
+        .appendChild(div);
+}
+</script>
 
 </body>
 </html>
