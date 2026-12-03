@@ -42,6 +42,9 @@ button{cursor:pointer}
 #form input,#form textarea,#form select,#loginBox input{width:100%;margin-bottom:10px}
 #lErr{color:#fca5a5;min-height:1.2em;margin:0 0 8px}
 #syncState{font-size:14px;color:#9ca3af}
+.pplace{background:#fff;border-color:#0b1020;width:16px;height:16px}
+#placeBar{display:none;position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#22c55e;color:#052e16;padding:10px 12px;border-radius:8px;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;z-index:12;width:min(94vw,560px)}
+#placeBar select{flex:1;min-width:160px}
 #form input[type=checkbox],.vid input{width:auto;margin:0 6px 0 0}
 #form label.l{display:block;font-size:13px;color:#9ca3af;margin-bottom:3px}
 #detailsBox p{margin:8px 0;overflow-wrap:anywhere}
@@ -62,7 +65,8 @@ button{cursor:pointer}
 <header>
 <h1>🚗 GTA 6 Atlas</h1>
 <div class="controls">
-<input id="search" placeholder="Zoek (naam, plaats, notitie)">
+<input id="search" list="placeList" placeholder="Zoek (naam, plaats, notitie)">
+<datalist id="placeList"></datalist>
 <button id="fbtn" onclick="document.getElementById('filters').classList.toggle('open')">☰ Filters</button>
 <div id="filters">
 <select id="regionFilter"></select>
@@ -78,6 +82,7 @@ button{cursor:pointer}
 <label><input type="checkbox" id="openOnly"> Niet bezocht</label>
 </div>
 <button id="pinBtn" onclick="setPin(true)">📍 Nieuwe pin</button>
+<button onclick="setPlaceMode(true)">📌 Plaatsen instellen</button>
 <button onclick="toggleList(true)">📋 Lijst</button>
 <button class="desk" onclick="zoomIn()">➕</button>
 <button class="desk" onclick="zoomOut()">➖</button>
@@ -93,6 +98,7 @@ button{cursor:pointer}
 <div id="viewport"><div id="world"><img id="map" src="Leonida_Map_Poster.jpg" alt="Kaart van Leonida" draggable="false"></div></div>
 
 <div id="hint">Tik op de kaart om de pin te plaatsen <button onclick="setPin(false)">Annuleer</button></div>
+<div id="placeBar"><b>Tik op de kaart voor:</b><select id="pSel"></select><span id="pInfo"></span><button onclick="setPlaceMode(false)">Klaar</button></div>
 
 <div id="list">
 <div class="top"><b id="listCount"></b><button onclick="toggleList(false)">Sluiten</button></div>
@@ -171,6 +177,74 @@ window.atlasLocal = () => markers;
 window.atlasApplyRemote = list => { markers = list.map(norm); saveAll(); render(); };
 function closeLogin(){ $("loginModal").style.display = "none"; }
 
+/* ---------- plaatsen op de kaart ---------- */
+const PKEY = "gta6atlas_places";
+function loadPlaces(){ try{ return JSON.parse(localStorage.getItem(PKEY) || "{}"); }catch(e){ return {}; } }
+let placePos = loadPlaces();
+let placeMode = false;
+const savePlaces = () => { try{ localStorage.setItem(PKEY, JSON.stringify(placePos)); }catch(e){} };
+const allPlaces = () => Object.values(PLACES).flat();
+const cloudPlace = (name, pos) => { if(window.cloud) window.cloud.upsertPlace(name, pos); };
+window.atlasLocalPlaces = () => placePos;
+window.atlasApplyPlaces = obj => { placePos = obj; savePlaces(); fillPSel(); if(placeMode) render(); };
+
+function fillPSel(keep){
+  const cur = keep || $("pSel").value;
+  $("pSel").innerHTML = Object.entries(PLACES).filter(([r, ps]) => ps.length).map(([r, ps]) =>
+    `<optgroup label="${esc(r)}">${ps.map(n => `<option value="${esc(n)}">${placePos[n] ? "✓" : "○"} ${esc(n)}</option>`).join("")}</optgroup>`).join("");
+  if(cur) $("pSel").value = cur;
+  $("pInfo").textContent = allPlaces().filter(n => placePos[n]).length + "/" + allPlaces().length;
+}
+function setPlaceMode(on){
+  if(on) setPin(false);
+  placeMode = on;
+  $("placeBar").style.display = on ? "flex" : "none";
+  vp.classList.toggle("pin", on);
+  if(on){ toggleList(false); fillPSel(); }
+  render();
+}
+function setPlacePos(x, y){
+  const n = $("pSel").value;
+  if(!n) return;
+  placePos[n] = {x, y};
+  savePlaces(); cloudPlace(n, placePos[n]);
+  const names = allPlaces();
+  const next = names.slice(names.indexOf(n) + 1).concat(names).find(p => !placePos[p]);
+  fillPSel(next || n);
+  render();
+}
+function focusPoint(x, y, z){
+  const target = Math.min(MAX_SCALE, vp.clientWidth * 2.5 / map.naturalWidth);
+  scale = z && z < 1 ? Math.max(minScale, target * z) : Math.max(scale, target);
+  tx = vp.clientWidth / 2 - (x / 100 * map.naturalWidth) * scale;
+  ty = vp.clientHeight / 2 - (y / 100 * map.naturalHeight) * scale;
+  clamp(); apply();
+}
+function resolveSearch(q){
+  q = q.toLowerCase().trim();
+  if(!q) return null;
+  const lc = t => t.toLowerCase();
+  const pts = allPlaces().filter(n => placePos[n]);
+  const place = f => { const n = pts.find(f); return n ? {...placePos[n], z:1} : null; };
+  const region = f => {
+    const r = Object.keys(PLACES).find(f);
+    if(!r) return null;
+    const ps = PLACES[r].filter(n => placePos[n]);
+    if(!ps.length) return null;
+    return {x: ps.reduce((a, n) => a + placePos[n].x, 0) / ps.length, y: ps.reduce((a, n) => a + placePos[n].y, 0) / ps.length, z:0.5};
+  };
+  const hit = (o, ex) => o ? {...o, ex} : null;
+  return hit(place(n => lc(n) === q), true) || hit(region(r => lc(r) === q), true)
+      || hit(place(n => lc(n).startsWith(q)), false) || hit(place(n => lc(n).includes(q)), false)
+      || hit(region(r => lc(r).includes(q)), false);
+}
+function jumpSearch(exactOnly){
+  const h = resolveSearch($("search").value);
+  if(!h || (exactOnly && !h.ex)) return false;
+  focusPoint(h.x, h.y, h.z);
+  return true;
+}
+
 /* ---------- zoom, slepen, pinch ---------- */
 const vp = $("viewport"), world = $("world"), map = $("map");
 let scale = 1, tx = 0, ty = 0, minScale = 0.05;
@@ -248,16 +322,18 @@ vp.addEventListener("pointercancel", endPtr);
 /* ---------- pin plaatsen ---------- */
 let pinMode = false, posX = 0, posY = 0, editingId = null;
 function setPin(on){
+  if(on && placeMode) setPlaceMode(false);
   pinMode = on;
   $("hint").style.display = on ? "flex" : "none";
   vp.classList.toggle("pin", on);
   if(on) toggleList(false);
 }
 function tapMap(cx, cy){
-  if(!pinMode) return;
+  if(!pinMode && !placeMode) return;
   const r = map.getBoundingClientRect();
   const x = (cx - r.left) / r.width * 100, y = (cy - r.top) / r.height * 100;
   if(x < 0 || x > 100 || y < 0 || y > 100) return;
+  if(placeMode){ setPlacePos(x, y); return; }
   posX = x; posY = y;
   setPin(false);
   openForm(null);
@@ -324,6 +400,14 @@ function render(){
     d.style.left = m.x + "%"; d.style.top = m.y + "%";
     d.title = m.name;
     d.onclick = ev => { ev.stopPropagation(); showMarker(m); };
+    world.appendChild(d);
+  });
+  if(placeMode) Object.entries(placePos).forEach(([n, p]) => {
+    const d = document.createElement("div");
+    d.className = "marker pplace";
+    d.style.left = p.x + "%"; d.style.top = p.y + "%";
+    d.title = n;
+    d.onclick = ev => { ev.stopPropagation(); $("pSel").value = n; };
     world.appendChild(d);
   });
   $("listCount").textContent = vis.length + " van " + markers.length + " markers";
@@ -407,13 +491,15 @@ $("importFile").onchange = e => {
 $("regionFilter").innerHTML = opts(Object.keys(PLACES), "Alle regio's");
 $("mRegion").innerHTML = opts(Object.keys(PLACES));
 fillPlaces($("placeFilter"), "", "Alle plaatsen");
+$("placeList").innerHTML = opts([...Object.keys(PLACES), ...allPlaces()]);
+fillPSel();
 $("regionFilter").onchange = () => { fillPlaces($("placeFilter"), $("regionFilter").value, "Alle plaatsen"); render(); };
 $("placeFilter").onchange = render;
 $("categoryFilter").onchange = render;
 $("openOnly").onchange = render;
-$("search").oninput = render;
+$("search").oninput = () => { render(); jumpSearch(true); };
 $("search").addEventListener("keydown", e => {
-  if(e.key === "Enter"){ const v = visible(); if(v.length) focusMarker(v[v.length - 1].id, false); e.target.blur(); }
+  if(e.key === "Enter"){ if(!jumpSearch(false)){ const v = visible(); if(v.length) focusMarker(v[v.length - 1].id, false); } e.target.blur(); }
 });
 $("modal").addEventListener("click", e => { if(e.target === $("modal")) closeModal(); });
 $("details").addEventListener("click", e => { if(e.target === $("details")) closeDetails(); });
@@ -452,12 +538,13 @@ if(firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PLAK")){
   }catch(e){ db = getFirestore(app); }
   const auth = getAuth(app);
 
-  let col = null, unsub = null, merged = false;
+  let col = null, colP = null, unsub = null, unsubP = null, merged = false, mergedP = false;
   const setState = t => { $("syncState").textContent = t; };
 
   window.cloud = {
     upsert: m => { if(col) setDoc(doc(col, String(m.id)), JSON.parse(JSON.stringify(m))).catch(console.error); },
-    remove: id => { if(col) deleteDoc(doc(col, String(id))).catch(console.error); }
+    remove: id => { if(col) deleteDoc(doc(col, String(id))).catch(console.error); },
+    upsertPlace: (n, p) => { if(colP) setDoc(doc(colP, n), {name:n, x:p.x, y:p.y}).catch(console.error); }
   };
 
   window.cloudClick = () => {
@@ -484,14 +571,16 @@ if(firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PLAK")){
 
   onAuthStateChanged(auth, user => {
     if(unsub){ unsub(); unsub = null; }
-    merged = false;
+    if(unsubP){ unsubP(); unsubP = null; }
+    merged = false; mergedP = false;
     if(!user){
-      col = null;
+      col = null; colP = null;
       $("cloudBtn").textContent = "☁ Inloggen";
       setState("");
       return;
     }
     col = collection(db, "users", user.uid, "markers");
+    colP = collection(db, "users", user.uid, "places");
     $("cloudBtn").textContent = "☁ Uitloggen";
     setState("…");
     unsub = onSnapshot(col, snap => {
@@ -511,6 +600,17 @@ if(firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PLAK")){
       console.error(err);
       setState("⚠ sync mislukt");
     });
+    unsubP = onSnapshot(colP, snap => {
+      const remote = {};
+      snap.docs.forEach(d => { const v = d.data(); remote[v.name] = {x: v.x, y: v.y}; });
+      if(!mergedP){
+        if(snap.metadata.fromCache) return;
+        mergedP = true;
+        const local = window.atlasLocalPlaces();
+        Object.keys(local).forEach(n => { if(!remote[n]){ remote[n] = local[n]; window.cloud.upsertPlace(n, local[n]); } });
+      }
+      window.atlasApplyPlaces(remote);
+    }, err => console.error(err));
   });
 }
 </script>
