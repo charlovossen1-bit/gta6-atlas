@@ -1,696 +1,518 @@
 <!DOCTYPE html>
-2
 <html lang="nl">
-3
 <head>
-4
-
-
 <meta charset="UTF-8">
-5
 <meta name="viewport" content="width=device-width, initial-scale=1">
-6
+<meta name="theme-color" content="#111827">
 <title>GTA 6 Atlas</title>
-7
 <style>
-8
 *{box-sizing:border-box}
-9
 html,body{height:100%}
-10
-body{margin:0;background:#0b1020;color:#fff;font-family:Arial,sans-serif;display:flex;flex-direction:column}
-11
-header{flex:none;padding:12px 15px;background:#111827}
-12
-h1{margin:0;color:#22c55e;font-size:22px}
-13
-.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
-14
-input,select,button,textarea{padding:8px;border-radius:6px;border:none;font:inherit}
-15
+body{margin:0;background:#0b1020;color:#fff;font-family:Arial,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh}
+header{flex:none;padding:10px 12px;background:#111827}
+h1{margin:0;color:#22c55e;font-size:20px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+input,select,button,textarea{padding:9px;border-radius:6px;border:none;font:inherit;font-size:16px}
 button{cursor:pointer}
-16
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #22c55e;outline-offset:2px}
-17
+:focus-visible{outline:2px solid #22c55e;outline-offset:2px}
+#search{flex:1;min-width:130px}
+#filters{display:contents}
+#fbtn{display:none}
+@media(max-width:760px){
+  #fbtn{display:inline-block}
+  #filters{display:none;width:100%;flex-wrap:wrap;gap:8px}
+  #filters.open{display:flex}
+  #filters select{flex:1;min-width:140px}
+  .desk{display:none}
+}
 
-18
 #viewport{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab;touch-action:none}
-19
 #viewport.dragging{cursor:grabbing}
-20
+#viewport.pin{cursor:crosshair}
 #world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
-21
 #map{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
-22
-
-23
-.marker{position:absolute;width:18px;height:18px;border-radius:50%;border:2px solid #fff;cursor:pointer;
-24
-transform:translate(-50%,-50%) scale(var(--inv,1))}
-25
+.marker{position:absolute;width:20px;height:20px;border-radius:50%;border:2px solid #fff;cursor:pointer;transform:translate(-50%,-50%) scale(var(--inv,1))}
+@media(pointer:coarse){.marker{width:28px;height:28px}}
 .marker.visited{opacity:.45}
-26
-.vehicle{background:#f97316}
-27
-.money{background:#eab308}
-28
-.mystery{background:#a855f7}
-29
-.collectible{background:#22c55e}
-30
-.research{background:#3b82f6}
-31
+.vehicle{background:#f97316}.money{background:#eab308}.mystery{background:#a855f7}.collectible{background:#22c55e}.research{background:#3b82f6}
 
-32
-#modal,#details{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);align-items:center;justify-content:center;z-index:10}
-33
-#form,#detailsBox{background:#1f2937;padding:20px;width:90%;max-width:500px;max-height:90vh;overflow:auto;border-radius:10px}
-34
-#form input,#form textarea,#form select{width:100%;margin-bottom:10px;padding:10px}
-35
-#form input[type=checkbox]{width:auto;margin:0 6px 0 0}
-36
-#detailsBox button{margin-right:6px;margin-top:6px}
-37
+#modal,#details,#loginModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);align-items:center;justify-content:center;z-index:20}
+#form,#detailsBox,#loginBox{background:#1f2937;padding:18px;width:92%;max-width:520px;max-height:92vh;overflow:auto;border-radius:10px}
+#form h2,#detailsBox h2{margin-top:0}
+#form input,#form textarea,#form select,#loginBox input{width:100%;margin-bottom:10px}
+#lErr{color:#fca5a5;min-height:1.2em;margin:0 0 8px}
+#syncState{font-size:14px;color:#9ca3af}
+#form input[type=checkbox],.vid input{width:auto;margin:0 6px 0 0}
+#form label.l{display:block;font-size:13px;color:#9ca3af;margin-bottom:3px}
 #detailsBox p{margin:8px 0;overflow-wrap:anywhere}
-38
+#detailsBox button{margin:6px 6px 0 0}
+.vid a{color:#7dd3fc}.vid.seen a{color:#9ca3af;text-decoration:line-through}
+
+#list{display:none;position:fixed;top:0;bottom:0;right:0;width:min(360px,92vw);background:#111827;z-index:15;overflow:auto;padding:12px;box-shadow:-4px 0 20px rgba(0,0,0,.5)}
+#list .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:#1f2937;color:#fff;margin-bottom:6px;padding:10px}
+.item small{color:#9ca3af}
+.dot{width:16px;height:16px;border-radius:50%;border:2px solid #fff;flex:none}
+
+#hint{display:none;position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#22c55e;color:#052e16;padding:10px 14px;border-radius:8px;gap:10px;align-items:center;z-index:12;white-space:nowrap}
 </style>
-39
 </head>
-40
 <body>
-41
 
-42
 <header>
-43
 <h1>🚗 GTA 6 Atlas</h1>
-44
 <div class="controls">
-45
-<input id="search" placeholder="Zoeken...">
-46
-
-47
-<select id="regionFilter">
-48
-<option value="">Alle regio's</option>
-49
-<option>Vice City</option>
-50
-<option>Leonida Keys</option>
-51
-<option>Grassrivers</option>
-52
-<option>Port Gellhorn</option>
-53
-<option>Ambrosia</option>
-54
-<option>Mount Kalaga National Park</option>
-55
-<option>Lummox County</option>
-56
-<option>Offshore / Ocean</option>
-57
-</select>
-58
-
-59
+<input id="search" placeholder="Zoek (naam, plaats, notitie)">
+<button id="fbtn" onclick="document.getElementById('filters').classList.toggle('open')">☰ Filters</button>
+<div id="filters">
+<select id="regionFilter"></select>
+<select id="placeFilter"></select>
 <select id="categoryFilter">
-60
 <option value="">Alle categorieën</option>
-61
 <option value="vehicle">🚗 Voertuigen</option>
-62
 <option value="money">💰 Loot & Geld</option>
-63
 <option value="mystery">👽 Mysteries</option>
-64
 <option value="collectible">🎁 Collectibles</option>
-65
 <option value="research">🔍 Onderzoek</option>
-66
 </select>
-67
-
-68
 <label><input type="checkbox" id="openOnly"> Niet bezocht</label>
-69
-
-70
+</div>
+<button id="pinBtn" onclick="setPin(true)">📍 Nieuwe pin</button>
+<button onclick="toggleList(true)">📋 Lijst</button>
+<button class="desk" onclick="zoomIn()">➕</button>
+<button class="desk" onclick="zoomOut()">➖</button>
+<button onclick="resetZoom()">🔄</button>
 <button onclick="exportMarkers()">Export</button>
-71
 <button onclick="document.getElementById('importFile').click()">Import</button>
-72
 <input type="file" id="importFile" accept="application/json" hidden>
-73
-<button onclick="zoomIn()">➕ Zoom In</button>
-74
-<button onclick="zoomOut()">➖ Zoom Uit</button>
-75
-<button onclick="resetZoom()">🔄 Reset</button>
-76
+<button id="cloudBtn" style="display:none" onclick="cloudClick()">☁ Inloggen</button>
+<span id="syncState"></span>
 </div>
-77
 </header>
-78
 
-79
-<div id="viewport">
-80
-<div id="world">
-81
-<img id="map" src="Leonida_Map_Poster.jpg" alt="Kaart van Leonida" draggable="false">
-82
-</div>
-83
-</div>
-84
+<div id="viewport"><div id="world"><img id="map" src="Leonida_Map_Poster.jpg" alt="Kaart van Leonida" draggable="false"></div></div>
 
-85
-<div id="modal">
-86
-<div id="form">
-87
-<h2>Nieuwe Marker</h2>
-88
+<div id="hint">Tik op de kaart om de pin te plaatsen <button onclick="setPin(false)">Annuleer</button></div>
+
+<div id="list">
+<div class="top"><b id="listCount"></b><button onclick="toggleList(false)">Sluiten</button></div>
+<div id="listItems"></div>
+</div>
+
+<div id="modal"><div id="form">
+<h2 id="formTitle">Nieuwe marker</h2>
 <input id="mName" placeholder="Naam">
-89
-
-90
 <select id="mCategory">
-91
 <option value="vehicle">🚗 Voertuigen</option>
-92
 <option value="money">💰 Loot & Geld</option>
-93
 <option value="mystery">👽 Mysteries</option>
-94
 <option value="collectible">🎁 Collectibles</option>
-95
 <option value="research">🔍 Onderzoek</option>
-96
 </select>
-97
-
-98
 <input id="mSub" placeholder="Subtype">
-99
-
-100
-<select id="mRegion">
-101
-<option>Vice City</option>
-102
-<option>Leonida Keys</option>
-103
-<option>Grassrivers</option>
-104
-<option>Port Gellhorn</option>
-105
-<option>Ambrosia</option>
-106
-<option>Mount Kalaga National Park</option>
-107
-<option>Lummox County</option>
-108
-<option>Offshore / Ocean</option>
-109
-</select>
-110
-
-111
-<textarea id="mDesc" placeholder="Beschrijving"></textarea>
-112
-
-113
-<select id="mPriority">
-114
-<option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option>
-115
-</select>
-116
-
-117
+<select id="mRegion"></select>
+<select id="mPlace"></select>
+<label class="l" for="mDesc">Opmerkingen</label>
+<textarea id="mDesc" rows="3" placeholder="Wat moet je hier doen of onthouden?"></textarea>
+<label class="l" for="mVideos">Instagram-links (één per regel)</label>
+<textarea id="mVideos" rows="3" placeholder="https://www.instagram.com/reel/..."></textarea>
+<label class="l" for="mPriority">Prioriteit</label>
+<select id="mPriority"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select>
 <label><input type="checkbox" id="mVisited">Bezocht</label>
-118
 <br><br>
-119
 <button onclick="saveMarker()">Opslaan</button>
-120
 <button onclick="closeModal()">Annuleren</button>
-121
-</div>
-122
-</div>
-123
+</div></div>
 
-124
+<div id="loginModal"><div id="loginBox">
+<h2>Inloggen</h2>
+<input id="lEmail" type="email" autocomplete="username" placeholder="E-mail">
+<input id="lPass" type="password" autocomplete="current-password" placeholder="Wachtwoord">
+<p id="lErr"></p>
+<button onclick="cloudLogin()">Inloggen</button>
+<button onclick="closeLogin()">Annuleren</button>
+</div></div>
+
 <div id="details"><div id="detailsBox"></div></div>
-125
 
-126
 <script>
-127
 const $ = id => document.getElementById(id);
-128
 const KEY = "gta6atlas";
-129
-const CATS = {
-130
-  vehicle:"🚗 Voertuigen", money:"💰 Loot & Geld", mystery:"👽 Mysteries",
-131
-  collectible:"🎁 Collectibles", research:"🔍 Onderzoek"
-132
+const CATS = {vehicle:"🚗 Voertuigen",money:"💰 Loot & Geld",mystery:"👽 Mysteries",collectible:"🎁 Collectibles",research:"🔍 Onderzoek"};
+const PLACES = {
+  "Vice City":["Downtown","Ocean Beach","Washington Beach","Vice Beach","Little Cuba","Port Vice City","Bayside","Crosstown","Rockridge","Salton","Tequesta","Stockyard","Decor District","Balsero","La Perle","Southside","Peacock Bay","Starfish Island"],
+  "Leonida Keys":["Key Lento","Hamlet","Goose Key","Gloriana Key","Catalan Key"],
+  "Grassrivers":["Watson Bay"],
+  "Port Gellhorn":["Port Gellhorn (stad)","Capri","Draper Island"],
+  "Ambrosia":["Ambrosia (stad)","Belville","Waning Sands"],
+  "Mount Kalaga National Park":["Millport","Bonanza","Grayson"],
+  "Lummox County":[],
+  "Offshore / Ocean":[]
 };
-133
-const esc = s => String(s ?? "").replace(/[&<>"']/g,
-134
-  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-135
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const opts = (arr, first) => (first !== undefined ? `<option value="">${first}</option>` : "") + arr.map(x => `<option>${esc(x)}</option>`).join("");
+const placesFor = r => r ? (PLACES[r] || []) : Object.values(PLACES).flat();
+function fillPlaces(sel, region, first, keep){
+  sel.innerHTML = opts(placesFor(region), first);
+  sel.value = keep || "";
+  if(sel.value !== (keep || "")) sel.value = "";
+}
 
-136
 /* ---------- opslag ---------- */
-137
-function load(){
-138
-  try{ return JSON.parse(localStorage.getItem(KEY) || "[]"); }
-139
-  catch(e){ return []; }
-140
-}
-141
-function saveAll(){
-142
-  try{ localStorage.setItem(KEY, JSON.stringify(markers)); }
-143
-  catch(e){ alert("Opslaan in de browser is mislukt. Maak een Export als back-up."); }
-144
-}
-145
+const norm = m => ({place:"", sub:"", desc:"", ...m, videos:(m.videos || [])});
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY) || "[]").map(norm); }catch(e){ return []; } }
+function saveAll(){ try{ localStorage.setItem(KEY, JSON.stringify(markers)); }catch(e){ alert("Opslaan in de browser is mislukt. Maak een Export als back-up."); } }
 let markers = load();
-146
 
-147
-/* ---------- zoom en slepen ---------- */
-148
+/* ---------- hooks voor cloud-sync (zie Firebase-script onderaan) ---------- */
+const cloudUpsert = m => { if(window.cloud) window.cloud.upsert(m); };
+const cloudRemove = id => { if(window.cloud) window.cloud.remove(id); };
+window.atlasLocal = () => markers;
+window.atlasApplyRemote = list => { markers = list.map(norm); saveAll(); render(); };
+function closeLogin(){ $("loginModal").style.display = "none"; }
+
+/* ---------- zoom, slepen, pinch ---------- */
 const vp = $("viewport"), world = $("world"), map = $("map");
-149
 let scale = 1, tx = 0, ty = 0, minScale = 0.05;
-150
 const MAX_SCALE = 6;
-151
-
-152
 function clamp(){
-153
   const w = map.naturalWidth * scale, h = map.naturalHeight * scale, m = 100;
-154
-  tx = Math.min(vp.clientWidth - m,  Math.max(m - w, tx));
-155
+  tx = Math.min(vp.clientWidth - m, Math.max(m - w, tx));
   ty = Math.min(vp.clientHeight - m, Math.max(m - h, ty));
-156
 }
-157
 function apply(){
-158
   world.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`;
-159
-  world.style.setProperty("--inv", 1 / scale);   // markers blijven even groot
-160
+  world.style.setProperty("--inv", 1 / scale);
 }
-161
 function zoomAt(f, cx, cy){
-162
   const ns = Math.min(MAX_SCALE, Math.max(minScale, scale * f));
-163
   f = ns / scale;
-164
-  tx = cx - (cx - tx) * f;
-165
-  ty = cy - (cy - ty) * f;
-166
-  scale = ns;
-167
+  tx = cx - (cx - tx) * f; ty = cy - (cy - ty) * f; scale = ns;
   clamp(); apply();
-168
 }
-169
-function zoomIn(){  zoomAt(1.4,   vp.clientWidth / 2, vp.clientHeight / 2); }
-170
-function zoomOut(){ zoomAt(1/1.4, vp.clientWidth / 2, vp.clientHeight / 2); }
-171
+function zoomIn(){ zoomAt(1.4, vp.clientWidth/2, vp.clientHeight/2); }
+function zoomOut(){ zoomAt(1/1.4, vp.clientWidth/2, vp.clientHeight/2); }
 function resetZoom(){
-172
   if(!map.naturalWidth) return;
-173
   scale = Math.min(vp.clientWidth / map.naturalWidth, vp.clientHeight / map.naturalHeight);
-174
   minScale = scale * 0.5;
-175
-  tx = (vp.clientWidth  - map.naturalWidth  * scale) / 2;
-176
+  tx = (vp.clientWidth - map.naturalWidth * scale) / 2;
   ty = (vp.clientHeight - map.naturalHeight * scale) / 2;
-177
   apply();
-178
 }
-179
-
-180
 vp.addEventListener("wheel", e => {
-181
   e.preventDefault();
-182
   const r = vp.getBoundingClientRect();
-183
   zoomAt(e.deltaY < 0 ? 1.15 : 1/1.15, e.clientX - r.left, e.clientY - r.top);
-184
 }, {passive:false});
-185
 
-186
-let drag = null, posX = 0, posY = 0;
-187
-
-188
-vp.addEventListener("pointerdown", e => {
-189
-  if(e.target.closest(".marker")) return;
-190
-  drag = {x:e.clientX, y:e.clientY, tx, ty, moved:false};
-191
-  vp.setPointerCapture(e.pointerId);
-192
-});
-193
-vp.addEventListener("pointermove", e => {
-194
-  if(!drag) return;
-195
-  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-196
-  if(!drag.moved && Math.abs(dx) + Math.abs(dy) > 4){
-197
-    drag.moved = true;
-198
-    vp.classList.add("dragging");
-199
-  }
-200
-  if(drag.moved){
-201
-    tx = drag.tx + dx; ty = drag.ty + dy;
-202
-    clamp(); apply();
-203
-  }
-204
-});
-205
-function endDrag(e){
-206
-  if(!drag) return;
-207
-  const wasClick = !drag.moved && e.type === "pointerup";
-208
-  drag = null;
-209
-  vp.classList.remove("dragging");
-210
-  if(wasClick) openModalAt(e.clientX, e.clientY);
-211
-}
-212
-vp.addEventListener("pointerup", endDrag);
-213
-vp.addEventListener("pointercancel", endDrag);
-214
-
-215
-/* ---------- nieuwe marker ---------- */
-216
-function openModalAt(cx, cy){
-217
-  const r = map.getBoundingClientRect();
-218
-  const x = (cx - r.left) / r.width * 100;
-219
-  const y = (cy - r.top)  / r.height * 100;
-220
-  if(x < 0 || x > 100 || y < 0 || y > 100) return;   // buiten de kaart
-221
-  posX = x; posY = y;
-222
-  $("modal").style.display = "flex";
-223
-  $("mName").focus();
-224
-}
-225
-function closeModal(){ $("modal").style.display = "none"; }
-226
-
-227
-function saveMarker(){
-228
-  if(!$("mName").value.trim()){ $("mName").focus(); return; }
-229
-  markers.push({
-230
-    id: Date.now(),
-231
-    name: $("mName").value.trim(),
-232
-    category: $("mCategory").value,
-233
-    sub: $("mSub").value.trim(),
-234
-    region: $("mRegion").value,
-235
-    desc: $("mDesc").value.trim(),
-236
-    priority: $("mPriority").value,
-237
-    visited: $("mVisited").checked,
-238
-    x: posX, y: posY
-239
-  });
-240
-  saveAll();
-241
-  ["mName","mSub","mDesc"].forEach(id => $(id).value = "");
-242
-  $("mVisited").checked = false;
-243
-  closeModal();
-244
-  render();
-245
-}
-246
-
-247
-/* ---------- tonen ---------- */
-248
-function render(){
-249
-  world.querySelectorAll(".marker").forEach(m => m.remove());
-250
-
-251
-  const search = $("search").value.toLowerCase();
-252
-  const region = $("regionFilter").value;
-253
-  const category = $("categoryFilter").value;
-254
-  const openOnly = $("openOnly").checked;
-255
-
-256
-  markers.forEach(m => {
-257
-    const text = [m.name, m.region, m.desc, m.sub].join(" ").toLowerCase();
-258
-    if(search && !text.includes(search)) return;
-259
-    if(region && m.region !== region) return;
-260
-    if(category && m.category !== category) return;
-261
-    if(openOnly && m.visited) return;
-262
-
-263
-    const div = document.createElement("div");
-264
-    div.className = "marker " + m.category + (m.visited ? " visited" : "");
-265
-    div.style.left = m.x + "%";
-266
-    div.style.top  = m.y + "%";
-267
-    div.title = m.name;
-268
-    div.onclick = ev => { ev.stopPropagation(); showMarker(m); };
-269
-    world.appendChild(div);
-270
-  });
-271
-}
-272
-
-273
-function showMarker(m){
-274
-  $("details").style.display = "flex";
-275
-  $("detailsBox").innerHTML = `
-276
-    <h2>${esc(m.name)}</h2>
-277
-    <p><b>Regio:</b> ${esc(m.region)}</p>
-278
-    <p><b>Categorie:</b> ${esc(CATS[m.category] || m.category)}</p>
-279
-    <p><b>Subtype:</b> ${esc(m.sub)}</p>
-280
-    <p><b>Prioriteit:</b> ${esc(m.priority)}</p>
-281
-    <p><b>Status:</b> ${m.visited ? "✅ Bezocht" : "❌ Niet bezocht"}</p>
-282
-    <p>${esc(m.desc)}</p>
-283
-    <button onclick="toggleVisited(${Number(m.id)})">${m.visited ? "Markeer als niet bezocht" : "Markeer als bezocht"}</button>
-284
-    <button onclick="deleteMarker(${Number(m.id)})">Verwijderen</button>
-285
-    <button onclick="closeDetails()">Sluiten</button>`;
-286
-}
-287
-function closeDetails(){ $("details").style.display = "none"; }
-288
-
-289
-function toggleVisited(id){
-290
-  const m = markers.find(m => m.id === id);
-291
-  if(!m) return;
-292
-  m.visited = !m.visited;
-293
-  saveAll(); render(); showMarker(m);
-294
-}
-295
-function deleteMarker(id){
-296
-  if(!confirm("Marker verwijderen?")) return;
-297
-  markers = markers.filter(m => m.id !== id);
-298
-  saveAll(); closeDetails(); render();
-299
-}
-300
-
-301
-/* ---------- export / import ---------- */
-302
-function exportMarkers(){
-303
-  const blob = new Blob([JSON.stringify(markers, null, 2)], {type:"application/json"});
-304
-  const a = document.createElement("a");
-305
-  a.href = URL.createObjectURL(blob);
-306
-  a.download = "gta6-atlas-backup.json";
-307
-  a.click();
-308
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-309
-}
-310
-$("importFile").onchange = e => {
-311
-  const file = e.target.files[0];
-312
-  if(!file) return;
-313
-  const reader = new FileReader();
-314
-  reader.onload = () => {
-315
-    try{
-316
-      const data = JSON.parse(reader.result);
-317
-      if(!Array.isArray(data)) throw new Error();
-318
-      const ids = new Set(markers.map(m => m.id));
-319
-      const nieuw = data.filter(m => m && typeof m.x === "number" && typeof m.y === "number" && !ids.has(m.id));
-320
-      markers = markers.concat(nieuw);
-321
-      saveAll(); render();
-322
-      alert(nieuw.length + " markers toegevoegd.");
-323
-    }catch(err){
-324
-      alert("Dit bestand is geen geldige Atlas-back-up.");
-325
-    }
-326
-    e.target.value = "";
-327
-  };
-328
-  reader.readAsText(file);
-329
+const ptrs = new Map();
+let drag = null, pinch = null;
+const pinchState = () => {
+  const [a, b] = [...ptrs.values()];
+  return {d:Math.hypot(a.x - b.x, a.y - b.y) || 1, mx:(a.x + b.x)/2, my:(a.y + b.y)/2};
 };
-330
+vp.addEventListener("pointerdown", e => {
+  if(e.target.closest(".marker")) return;
+  ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  vp.setPointerCapture(e.pointerId);
+  if(ptrs.size === 1) drag = {x:e.clientX, y:e.clientY, tx, ty, moved:false};
+  else if(ptrs.size === 2){ drag = null; pinch = pinchState(); }
+});
+vp.addEventListener("pointermove", e => {
+  if(!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(pinch && ptrs.size >= 2){
+    const n = pinchState(), r = vp.getBoundingClientRect();
+    zoomAt(n.d / pinch.d, n.mx - r.left, n.my - r.top);
+    tx += n.mx - pinch.mx; ty += n.my - pinch.my;
+    clamp(); apply(); pinch = n;
+    return;
+  }
+  if(!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if(!drag.moved && Math.abs(dx) + Math.abs(dy) > 6){ drag.moved = true; vp.classList.add("dragging"); }
+  if(drag.moved){ tx = drag.tx + dx; ty = drag.ty + dy; clamp(); apply(); }
+});
+function endPtr(e){
+  if(!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  const wasTap = drag && !drag.moved && e.type === "pointerup";
+  if(ptrs.size < 2) pinch = null;
+  if(ptrs.size === 0){ drag = null; vp.classList.remove("dragging"); }
+  if(wasTap) tapMap(e.clientX, e.clientY);
+}
+vp.addEventListener("pointerup", endPtr);
+vp.addEventListener("pointercancel", endPtr);
 
-331
-/* ---------- overig ---------- */
-332
-$("search").oninput = render;
-333
-$("regionFilter").onchange = render;
-334
+/* ---------- pin plaatsen ---------- */
+let pinMode = false, posX = 0, posY = 0, editingId = null;
+function setPin(on){
+  pinMode = on;
+  $("hint").style.display = on ? "flex" : "none";
+  vp.classList.toggle("pin", on);
+  if(on) toggleList(false);
+}
+function tapMap(cx, cy){
+  if(!pinMode) return;
+  const r = map.getBoundingClientRect();
+  const x = (cx - r.left) / r.width * 100, y = (cy - r.top) / r.height * 100;
+  if(x < 0 || x > 100 || y < 0 || y > 100) return;
+  posX = x; posY = y;
+  setPin(false);
+  openForm(null);
+}
+function openForm(m){
+  editingId = m ? m.id : null;
+  $("formTitle").textContent = m ? "Marker bewerken" : "Nieuwe marker";
+  $("mName").value = m ? m.name : "";
+  $("mCategory").value = m ? m.category : "vehicle";
+  $("mSub").value = m ? m.sub : "";
+  $("mRegion").value = m ? m.region : Object.keys(PLACES)[0];
+  fillPlaces($("mPlace"), $("mRegion").value, "— Geen specifieke plaats —", m ? m.place : "");
+  $("mDesc").value = m ? m.desc : "";
+  $("mVideos").value = m ? m.videos.map(v => v.url).join("\n") : "";
+  $("mPriority").value = m ? m.priority : "5";
+  $("mVisited").checked = m ? m.visited : false;
+  closeDetails();
+  $("modal").style.display = "flex";
+  $("mName").focus();
+}
+function closeModal(){ $("modal").style.display = "none"; }
+function parseVideos(text, old){
+  const seen = new Map((old || []).map(v => [v.url, v.seen]));
+  const out = [];
+  text.split(/\s+/).forEach(u => {
+    if(/^https?:\/\/\S+$/i.test(u) && !out.some(v => v.url === u)) out.push({url:u, seen:seen.get(u) || false});
+  });
+  return out;
+}
+function saveMarker(){
+  const name = $("mName").value.trim();
+  if(!name){ $("mName").focus(); return; }
+  const old = markers.find(m => m.id === editingId);
+  const data = {
+    name, category:$("mCategory").value, sub:$("mSub").value.trim(),
+    region:$("mRegion").value, place:$("mPlace").value, desc:$("mDesc").value.trim(),
+    videos:parseVideos($("mVideos").value, old && old.videos),
+    priority:$("mPriority").value, visited:$("mVisited").checked
+  };
+  let m = old;
+  if(old) Object.assign(old, data);
+  else { m = {id:Date.now(), x:posX, y:posY, ...data}; markers.push(m); }
+  saveAll(); cloudUpsert(m); closeModal(); render();
+}
+$("mRegion").onchange = () => fillPlaces($("mPlace"), $("mRegion").value, "— Geen specifieke plaats —");
+
+/* ---------- tonen ---------- */
+function visible(){
+  const q = $("search").value.toLowerCase().trim();
+  const region = $("regionFilter").value, place = $("placeFilter").value;
+  const cat = $("categoryFilter").value, openOnly = $("openOnly").checked;
+  return markers.filter(m => {
+    const text = [m.name, m.region, m.place, m.sub, m.desc, CATS[m.category]].join(" ").toLowerCase();
+    return (!q || text.includes(q)) && (!region || m.region === region) && (!place || m.place === place)
+      && (!cat || m.category === cat) && !(openOnly && m.visited);
+  });
+}
+function render(){
+  world.querySelectorAll(".marker").forEach(m => m.remove());
+  const vis = visible();
+  vis.forEach(m => {
+    const d = document.createElement("div");
+    d.className = "marker " + m.category + (m.visited ? " visited" : "");
+    d.style.left = m.x + "%"; d.style.top = m.y + "%";
+    d.title = m.name;
+    d.onclick = ev => { ev.stopPropagation(); showMarker(m); };
+    world.appendChild(d);
+  });
+  $("listCount").textContent = vis.length + " van " + markers.length + " markers";
+  $("listItems").innerHTML = vis.length ? [...vis].reverse().map(m => `
+    <button class="item" onclick="focusMarker(${Number(m.id)}, true)">
+      <span class="dot ${esc(m.category)}"></span>
+      <span><b>${esc(m.name)}</b><br><small>${esc([m.place, m.region].filter(Boolean).join(" · "))}${m.videos.length ? " · ▶ " + m.videos.length : ""}${m.visited ? " · ✅" : ""}</small></span>
+    </button>`).join("") : "<p>Geen markers gevonden.</p>";
+}
+function toggleList(on){ $("list").style.display = on ? "block" : "none"; }
+function focusMarker(id, open){
+  const m = markers.find(m => m.id === id);
+  if(!m) return;
+  const target = Math.min(MAX_SCALE, vp.clientWidth * 2.5 / map.naturalWidth);
+  scale = Math.max(scale, target);
+  tx = vp.clientWidth / 2 - (m.x / 100 * map.naturalWidth) * scale;
+  ty = vp.clientHeight / 2 - (m.y / 100 * map.naturalHeight) * scale;
+  clamp(); apply();
+  toggleList(false);
+  if(open) showMarker(m);
+}
+const shortUrl = u => u.replace(/^https?:\/\/(www\.)?/i, "").slice(0, 45);
+function showMarker(m){
+  const id = Number(m.id);
+  $("details").style.display = "flex";
+  $("detailsBox").innerHTML = `
+    <h2>${esc(m.name)}</h2>
+    <p><b>Plaats:</b> ${esc([m.place, m.region].filter(Boolean).join(", "))}</p>
+    <p><b>Categorie:</b> ${esc(CATS[m.category] || m.category)}${m.sub ? " · " + esc(m.sub) : ""}</p>
+    <p><b>Prioriteit:</b> ${esc(m.priority)} &nbsp; <b>Status:</b> ${m.visited ? "✅ Bezocht" : "❌ Niet bezocht"}</p>
+    ${m.desc ? `<p><b>Opmerkingen:</b><br>${esc(m.desc).replace(/\n/g, "<br>")}</p>` : ""}
+    ${m.videos.length ? "<p><b>Video's:</b></p>" + m.videos.map((v, i) => `
+      <p class="vid ${v.seen ? "seen" : ""}"><label><input type="checkbox" ${v.seen ? "checked" : ""} onchange="toggleSeen(${id},${i})">bekeken</label>
+      <a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">▶ ${esc(shortUrl(v.url))}</a></p>`).join("") : ""}
+    <button onclick="editMarker(${id})">Bewerken</button>
+    <button onclick="toggleVisited(${id})">${m.visited ? "Niet bezocht" : "Bezocht"}</button>
+    <button onclick="deleteMarker(${id})">Verwijderen</button>
+    <button onclick="closeDetails()">Sluiten</button>`;
+}
+function closeDetails(){ $("details").style.display = "none"; }
+const byId = id => markers.find(m => m.id === id);
+function editMarker(id){ const m = byId(id); if(m) openForm(m); }
+function toggleVisited(id){ const m = byId(id); if(!m) return; m.visited = !m.visited; saveAll(); cloudUpsert(m); render(); showMarker(m); }
+function toggleSeen(id, i){ const m = byId(id); if(!m || !m.videos[i]) return; m.videos[i].seen = !m.videos[i].seen; saveAll(); cloudUpsert(m); showMarker(m); }
+function deleteMarker(id){
+  if(!confirm("Marker verwijderen?")) return;
+  markers = markers.filter(m => m.id !== id);
+  saveAll(); cloudRemove(id); closeDetails(); render();
+}
+
+/* ---------- export / import ---------- */
+function exportMarkers(){
+  const blob = new Blob([JSON.stringify(markers, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "gta6-atlas-backup.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("importFile").onchange = e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      if(!Array.isArray(data)) throw new Error();
+      const ids = new Set(markers.map(m => m.id));
+      const nieuw = data.filter(m => m && typeof m.x === "number" && typeof m.y === "number" && !ids.has(m.id)).map(norm);
+      markers = markers.concat(nieuw);
+      nieuw.forEach(m => cloudUpsert(m));
+      saveAll(); render();
+      alert(nieuw.length + " markers toegevoegd.");
+    }catch(err){ alert("Dit bestand is geen geldige Atlas-back-up."); }
+    e.target.value = "";
+  };
+  reader.readAsText(file);
+};
+
+/* ---------- start ---------- */
+$("regionFilter").innerHTML = opts(Object.keys(PLACES), "Alle regio's");
+$("mRegion").innerHTML = opts(Object.keys(PLACES));
+fillPlaces($("placeFilter"), "", "Alle plaatsen");
+$("regionFilter").onchange = () => { fillPlaces($("placeFilter"), $("regionFilter").value, "Alle plaatsen"); render(); };
+$("placeFilter").onchange = render;
 $("categoryFilter").onchange = render;
-335
 $("openOnly").onchange = render;
-336
-
-337
+$("search").oninput = render;
+$("search").addEventListener("keydown", e => {
+  if(e.key === "Enter"){ const v = visible(); if(v.length) focusMarker(v[v.length - 1].id, false); e.target.blur(); }
+});
 $("modal").addEventListener("click", e => { if(e.target === $("modal")) closeModal(); });
-338
 $("details").addEventListener("click", e => { if(e.target === $("details")) closeDetails(); });
-339
-document.addEventListener("keydown", e => { if(e.key === "Escape"){ closeModal(); closeDetails(); } });
-340
+document.addEventListener("keydown", e => { if(e.key === "Escape"){ closeModal(); closeDetails(); toggleList(false); setPin(false); } });
 window.addEventListener("resize", resetZoom);
-341
-
-342
 if(map.complete && map.naturalWidth) resetZoom();
-343
 map.addEventListener("load", resetZoom);
-344
 render();
-345
 </script>
-346
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+        collection, doc, setDoc, deleteDoc, onSnapshot} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+/* >>> PLAK HIER JE firebaseConfig (uit Firebase: Projectinstellingen > Je apps > Web) <<< */
+const firebaseConfig = {
+  apiKey: "AIzaSyAWQS-6yKRUc9tRCUAzQu3JdsckjyzcF4o",
+  authDomain: "gta6-map-5267a.firebaseapp.com",
+  projectId: "gta6-map-5267a",
+  storageBucket: "gta6-map-5267a.firebasestorage.app",
+  messagingSenderId: "129523277021",
+  appId: "1:129523277021:web:81b76272f24f5853bd4f34"
+};
+
+const $ = id => document.getElementById(id);
+
+if(firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PLAK")){
+  $("cloudBtn").style.display = "inline-block";
+
+  const app = initializeApp(firebaseConfig);
+  let db;
+  try{
+    db = initializeFirestore(app, {localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()})});
+  }catch(e){ db = getFirestore(app); }
+  const auth = getAuth(app);
+
+  let col = null, unsub = null, merged = false;
+  const setState = t => { $("syncState").textContent = t; };
+
+  window.cloud = {
+    upsert: m => { if(col) setDoc(doc(col, String(m.id)), JSON.parse(JSON.stringify(m))).catch(console.error); },
+    remove: id => { if(col) deleteDoc(doc(col, String(id))).catch(console.error); }
+  };
+
+  window.cloudClick = () => {
+    if(auth.currentUser){
+      if(confirm("Uitloggen? Je markers blijven op dit apparaat staan.")) signOut(auth);
+    }else{
+      $("lErr").textContent = "";
+      $("loginModal").style.display = "flex";
+      $("lEmail").focus();
+    }
+  };
+  window.cloudLogin = async () => {
+    $("lErr").textContent = "";
+    try{
+      await signInWithEmailAndPassword(auth, $("lEmail").value.trim(), $("lPass").value);
+      $("lPass").value = "";
+      closeLogin();
+    }catch(err){
+      $("lErr").textContent = /invalid-credential|wrong-password|user-not-found|invalid-email/.test(err.code)
+        ? "E-mail of wachtwoord klopt niet." : "Inloggen mislukt (" + err.code + ").";
+    }
+  };
+  $("lPass").addEventListener("keydown", e => { if(e.key === "Enter") window.cloudLogin(); });
+
+  onAuthStateChanged(auth, user => {
+    if(unsub){ unsub(); unsub = null; }
+    merged = false;
+    if(!user){
+      col = null;
+      $("cloudBtn").textContent = "☁ Inloggen";
+      setState("");
+      return;
+    }
+    col = collection(db, "users", user.uid, "markers");
+    $("cloudBtn").textContent = "☁ Uitloggen";
+    setState("…");
+    unsub = onSnapshot(col, snap => {
+      const remote = snap.docs.map(d => d.data());
+      if(!merged){
+        if(snap.metadata.fromCache) return;          // wacht op de eerste echte serverdata
+        merged = true;
+        const ids = new Set(remote.map(m => m.id));
+        const extra = window.atlasLocal().filter(m => !ids.has(m.id));
+        extra.forEach(m => window.cloud.upsert(m));  // lokale markers die nog niet online staan
+        window.atlasApplyRemote(remote.concat(extra));
+      }else{
+        window.atlasApplyRemote(remote);
+      }
+      setState(snap.metadata.hasPendingWrites ? "⏳" : "✓ gesynct");
+    }, err => {
+      console.error(err);
+      setState("⚠ sync mislukt");
+    });
+  });
+}
+</script>
 </body>
-347
 </html>
-348
