@@ -13,7 +13,23 @@ h1{margin:0;color:#22c55e}
 input,select,button{padding:8px;border-radius:6px;border:none}
 button{cursor:pointer}
 #mapwrap{position:relative;max-width:1400px;margin:auto}
-#map{width:100%;display:block}
+#map{
+width:100%;
+display:block;
+cursor:grab;
+}
+
+#zoomContainer{
+transform-origin:top left;
+transition:transform .15s ease;
+}
+
+#mapwrap{
+position:relative;
+max-width:1400px;
+margin:auto;
+overflow:auto;
+}
 .marker{
 position:absolute;
 width:18px;
