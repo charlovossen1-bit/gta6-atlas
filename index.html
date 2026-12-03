@@ -1,436 +1,696 @@
 <!DOCTYPE html>
+2
 <html lang="nl">
+3
 <head>
+4
+
+
 <meta charset="UTF-8">
+5
 <meta name="viewport" content="width=device-width, initial-scale=1">
+6
 <title>GTA 6 Atlas</title>
-
+7
 <style>
-body{margin:0;background:#0b1020;color:white;font-family:Arial}
-header{padding:15px;background:#111827}
-h1{margin:0;color:#22c55e}
-.controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
-input,select,button{padding:8px;border-radius:6px;border:none}
+8
+*{box-sizing:border-box}
+9
+html,body{height:100%}
+10
+body{margin:0;background:#0b1020;color:#fff;font-family:Arial,sans-serif;display:flex;flex-direction:column}
+11
+header{flex:none;padding:12px 15px;background:#111827}
+12
+h1{margin:0;color:#22c55e;font-size:22px}
+13
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+14
+input,select,button,textarea{padding:8px;border-radius:6px;border:none;font:inherit}
+15
 button{cursor:pointer}
-#mapwrap{position:relative;max-width:1400px;margin:auto}
-#map{
-width:100%;
-display:block;
-cursor:grab;
-}
+16
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #22c55e;outline-offset:2px}
+17
 
-#zoomContainer{
-transform-origin:top left;
-transition:transform .15s ease;
-}
+18
+#viewport{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab;touch-action:none}
+19
+#viewport.dragging{cursor:grabbing}
+20
+#world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+21
+#map{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
+22
 
-#mapwrap{
-position:relative;
-max-width:1400px;
-margin:auto;
-overflow:auto;
-}
-.marker{
-position:absolute;
-width:18px;
-height:18px;
-border-radius:50%;
-border:2px solid white;
-cursor:pointer;
-transform:translate(-50%,-50%);
-}
+23
+.marker{position:absolute;width:18px;height:18px;border-radius:50%;border:2px solid #fff;cursor:pointer;
+24
+transform:translate(-50%,-50%) scale(var(--inv,1))}
+25
+.marker.visited{opacity:.45}
+26
 .vehicle{background:#f97316}
+27
 .money{background:#eab308}
+28
 .mystery{background:#a855f7}
+29
 .collectible{background:#22c55e}
+30
 .research{background:#3b82f6}
+31
 
-#modal{
-display:none;
-position:fixed;
-inset:0;
-background:rgba(0,0,0,.8);
-align-items:center;
-justify-content:center;
-}
-
-#form{
-background:#1f2937;
-padding:20px;
-width:90%;
-max-width:500px;
-border-radius:10px;
-}
-
-#form input,
-#form textarea,
-#form select{
-width:100%;
-margin-bottom:10px;
-padding:10px;
-box-sizing:border-box;
-}
-
-#details{
-position:fixed;
-inset:0;
-display:none;
-background:rgba(0,0,0,.75);
-align-items:center;
-justify-content:center;
-}
-
-#detailsBox{
-background:#1f2937;
-padding:20px;
-max-width:500px;
-width:90%;
-border-radius:10px;
-}
+32
+#modal,#details{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);align-items:center;justify-content:center;z-index:10}
+33
+#form,#detailsBox{background:#1f2937;padding:20px;width:90%;max-width:500px;max-height:90vh;overflow:auto;border-radius:10px}
+34
+#form input,#form textarea,#form select{width:100%;margin-bottom:10px;padding:10px}
+35
+#form input[type=checkbox]{width:auto;margin:0 6px 0 0}
+36
+#detailsBox button{margin-right:6px;margin-top:6px}
+37
+#detailsBox p{margin:8px 0;overflow-wrap:anywhere}
+38
 </style>
+39
 </head>
-
+40
 <body>
+41
 
+42
 <header>
+43
 <h1>🚗 GTA 6 Atlas</h1>
-
+44
 <div class="controls">
-
+45
 <input id="search" placeholder="Zoeken...">
+46
 
+47
 <select id="regionFilter">
+48
 <option value="">Alle regio's</option>
+49
 <option>Vice City</option>
+50
 <option>Leonida Keys</option>
+51
 <option>Grassrivers</option>
+52
 <option>Port Gellhorn</option>
+53
 <option>Ambrosia</option>
+54
 <option>Mount Kalaga National Park</option>
+55
 <option>Lummox County</option>
+56
 <option>Offshore / Ocean</option>
+57
 </select>
+58
 
+59
 <select id="categoryFilter">
+60
 <option value="">Alle categorieën</option>
+61
 <option value="vehicle">🚗 Voertuigen</option>
+62
 <option value="money">💰 Loot & Geld</option>
+63
 <option value="mystery">👽 Mysteries</option>
+64
 <option value="collectible">🎁 Collectibles</option>
+65
 <option value="research">🔍 Onderzoek</option>
+66
 </select>
+67
 
-<label>
-<input type="checkbox" id="openOnly">
-Niet bezocht
-</label>
+68
+<label><input type="checkbox" id="openOnly"> Niet bezocht</label>
+69
 
+70
 <button onclick="exportMarkers()">Export</button>
+71
+<button onclick="document.getElementById('importFile').click()">Import</button>
+72
+<input type="file" id="importFile" accept="application/json" hidden>
+73
 <button onclick="zoomIn()">➕ Zoom In</button>
-
+74
 <button onclick="zoomOut()">➖ Zoom Uit</button>
-
+75
 <button onclick="resetZoom()">🔄 Reset</button>
+76
 </div>
+77
 </header>
+78
 
-<div id="mapwrap">
-
-<img id="map" src="Leonida_Map_Poster.jpg">
-
+79
+<div id="viewport">
+80
+<div id="world">
+81
+<img id="map" src="Leonida_Map_Poster.jpg" alt="Kaart van Leonida" draggable="false">
+82
 </div>
+83
+</div>
+84
 
+85
 <div id="modal">
+86
 <div id="form">
-
+87
 <h2>Nieuwe Marker</h2>
-
+88
 <input id="mName" placeholder="Naam">
+89
 
+90
 <select id="mCategory">
+91
 <option value="vehicle">🚗 Voertuigen</option>
+92
 <option value="money">💰 Loot & Geld</option>
+93
 <option value="mystery">👽 Mysteries</option>
+94
 <option value="collectible">🎁 Collectibles</option>
+95
 <option value="research">🔍 Onderzoek</option>
+96
 </select>
+97
 
+98
 <input id="mSub" placeholder="Subtype">
+99
 
+100
 <select id="mRegion">
+101
 <option>Vice City</option>
+102
 <option>Leonida Keys</option>
+103
 <option>Grassrivers</option>
+104
 <option>Port Gellhorn</option>
+105
 <option>Ambrosia</option>
+106
 <option>Mount Kalaga National Park</option>
+107
 <option>Lummox County</option>
+108
 <option>Offshore / Ocean</option>
+109
 </select>
+110
 
+111
 <textarea id="mDesc" placeholder="Beschrijving"></textarea>
+112
 
+113
 <select id="mPriority">
-<option>1</option>
-<option>2</option>
-<option>3</option>
-<option>4</option>
-<option selected>5</option>
+114
+<option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option>
+115
 </select>
+116
 
-<label>
-<input type="checkbox" id="mVisited">
-Bezocht
-</label>
-
+117
+<label><input type="checkbox" id="mVisited">Bezocht</label>
+118
 <br><br>
-
+119
 <button onclick="saveMarker()">Opslaan</button>
+120
 <button onclick="closeModal()">Annuleren</button>
-
+121
 </div>
+122
 </div>
+123
 
-<div id="details">
-<div id="detailsBox"></div>
-</div>
+124
+<div id="details"><div id="detailsBox"></div></div>
+125
 
+126
 <script>
-
-let markers =
-JSON.parse(localStorage.getItem("gta6atlas") || "[]");
-
-let posX=0;
-let posY=0;
-
-const map =
-document.getElementById("map");
-
-const mapwrap =
-document.getElementById("mapwrap");
-
-map.addEventListener("click", e => {
-
-const rect =
-map.getBoundingClientRect();
-
-posX =
-((e.clientX-rect.left)/rect.width)*100;
-
-posY =
-((e.clientY-rect.top)/rect.height)*100;
-
-document.getElementById("modal").style.display="flex";
-
-});
-
-function closeModal(){
-document.getElementById("modal").style.display="none";
-}
-
-function saveMarker(){
-
-markers.push({
-
-id:Date.now(),
-
-name:mName.value,
-
-category:mCategory.value,
-
-sub:mSub.value,
-
-region:mRegion.value,
-
-desc:mDesc.value,
-
-priority:mPriority.value,
-
-visited:mVisited.checked,
-
-x:posX,
-
-y:posY
-
-});
-
-saveAll();
-
-closeModal();
-
-render();
-
-}
-
-function saveAll(){
-localStorage.setItem(
-"gta6atlas",
-JSON.stringify(markers)
-);
-}
-
-function deleteMarker(id){
-
-if(!confirm("Marker verwijderen?")) return;
-
-markers =
-markers.filter(
-m=>m.id!==id
-);
-
-saveAll();
-
-render();
-
-}
-
-function render(){
-
-document
-.querySelectorAll(".marker")
-.forEach(m=>m.remove());
-
-let search =
-document
-.getElementById("search")
-.value
-.toLowerCase();
-
-let region =
-document
-.getElementById("regionFilter")
-.value;
-
-let category =
-document
-.getElementById("categoryFilter")
-.value;
-
-let openOnly =
-document
-.getElementById("openOnly")
-.checked;
-
-markers.forEach(m=>{
-
-let text =
-(
-m.name +
-m.region +
-m.desc +
-m.sub
-)
-.toLowerCase();
-
-if(search && !text.includes(search)) return;
-if(region && m.region!==region) return;
-if(category && m.category!==category) return;
-if(openOnly && m.visited) return;
-
-let div =
-document.createElement("div");
-
-div.className =
-"marker " + m.category;
-
-div.style.left =
-m.x + "%";
-
-div.style.top =
-m.y + "%";
-
-div.onclick = function(ev){
-
-ev.stopPropagation();
-
-showMarker(m);
-
+127
+const $ = id => document.getElementById(id);
+128
+const KEY = "gta6atlas";
+129
+const CATS = {
+130
+  vehicle:"🚗 Voertuigen", money:"💰 Loot & Geld", mystery:"👽 Mysteries",
+131
+  collectible:"🎁 Collectibles", research:"🔍 Onderzoek"
+132
 };
+133
+const esc = s => String(s ?? "").replace(/[&<>"']/g,
+134
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+135
 
-mapwrap.appendChild(div);
+136
+/* ---------- opslag ---------- */
+137
+function load(){
+138
+  try{ return JSON.parse(localStorage.getItem(KEY) || "[]"); }
+139
+  catch(e){ return []; }
+140
+}
+141
+function saveAll(){
+142
+  try{ localStorage.setItem(KEY, JSON.stringify(markers)); }
+143
+  catch(e){ alert("Opslaan in de browser is mislukt. Maak een Export als back-up."); }
+144
+}
+145
+let markers = load();
+146
 
+147
+/* ---------- zoom en slepen ---------- */
+148
+const vp = $("viewport"), world = $("world"), map = $("map");
+149
+let scale = 1, tx = 0, ty = 0, minScale = 0.05;
+150
+const MAX_SCALE = 6;
+151
+
+152
+function clamp(){
+153
+  const w = map.naturalWidth * scale, h = map.naturalHeight * scale, m = 100;
+154
+  tx = Math.min(vp.clientWidth - m,  Math.max(m - w, tx));
+155
+  ty = Math.min(vp.clientHeight - m, Math.max(m - h, ty));
+156
+}
+157
+function apply(){
+158
+  world.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`;
+159
+  world.style.setProperty("--inv", 1 / scale);   // markers blijven even groot
+160
+}
+161
+function zoomAt(f, cx, cy){
+162
+  const ns = Math.min(MAX_SCALE, Math.max(minScale, scale * f));
+163
+  f = ns / scale;
+164
+  tx = cx - (cx - tx) * f;
+165
+  ty = cy - (cy - ty) * f;
+166
+  scale = ns;
+167
+  clamp(); apply();
+168
+}
+169
+function zoomIn(){  zoomAt(1.4,   vp.clientWidth / 2, vp.clientHeight / 2); }
+170
+function zoomOut(){ zoomAt(1/1.4, vp.clientWidth / 2, vp.clientHeight / 2); }
+171
+function resetZoom(){
+172
+  if(!map.naturalWidth) return;
+173
+  scale = Math.min(vp.clientWidth / map.naturalWidth, vp.clientHeight / map.naturalHeight);
+174
+  minScale = scale * 0.5;
+175
+  tx = (vp.clientWidth  - map.naturalWidth  * scale) / 2;
+176
+  ty = (vp.clientHeight - map.naturalHeight * scale) / 2;
+177
+  apply();
+178
+}
+179
+
+180
+vp.addEventListener("wheel", e => {
+181
+  e.preventDefault();
+182
+  const r = vp.getBoundingClientRect();
+183
+  zoomAt(e.deltaY < 0 ? 1.15 : 1/1.15, e.clientX - r.left, e.clientY - r.top);
+184
+}, {passive:false});
+185
+
+186
+let drag = null, posX = 0, posY = 0;
+187
+
+188
+vp.addEventListener("pointerdown", e => {
+189
+  if(e.target.closest(".marker")) return;
+190
+  drag = {x:e.clientX, y:e.clientY, tx, ty, moved:false};
+191
+  vp.setPointerCapture(e.pointerId);
+192
 });
-
+193
+vp.addEventListener("pointermove", e => {
+194
+  if(!drag) return;
+195
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+196
+  if(!drag.moved && Math.abs(dx) + Math.abs(dy) > 4){
+197
+    drag.moved = true;
+198
+    vp.classList.add("dragging");
+199
+  }
+200
+  if(drag.moved){
+201
+    tx = drag.tx + dx; ty = drag.ty + dy;
+202
+    clamp(); apply();
+203
+  }
+204
+});
+205
+function endDrag(e){
+206
+  if(!drag) return;
+207
+  const wasClick = !drag.moved && e.type === "pointerup";
+208
+  drag = null;
+209
+  vp.classList.remove("dragging");
+210
+  if(wasClick) openModalAt(e.clientX, e.clientY);
+211
 }
+212
+vp.addEventListener("pointerup", endDrag);
+213
+vp.addEventListener("pointercancel", endDrag);
+214
 
+215
+/* ---------- nieuwe marker ---------- */
+216
+function openModalAt(cx, cy){
+217
+  const r = map.getBoundingClientRect();
+218
+  const x = (cx - r.left) / r.width * 100;
+219
+  const y = (cy - r.top)  / r.height * 100;
+220
+  if(x < 0 || x > 100 || y < 0 || y > 100) return;   // buiten de kaart
+221
+  posX = x; posY = y;
+222
+  $("modal").style.display = "flex";
+223
+  $("mName").focus();
+224
+}
+225
+function closeModal(){ $("modal").style.display = "none"; }
+226
+
+227
+function saveMarker(){
+228
+  if(!$("mName").value.trim()){ $("mName").focus(); return; }
+229
+  markers.push({
+230
+    id: Date.now(),
+231
+    name: $("mName").value.trim(),
+232
+    category: $("mCategory").value,
+233
+    sub: $("mSub").value.trim(),
+234
+    region: $("mRegion").value,
+235
+    desc: $("mDesc").value.trim(),
+236
+    priority: $("mPriority").value,
+237
+    visited: $("mVisited").checked,
+238
+    x: posX, y: posY
+239
+  });
+240
+  saveAll();
+241
+  ["mName","mSub","mDesc"].forEach(id => $(id).value = "");
+242
+  $("mVisited").checked = false;
+243
+  closeModal();
+244
+  render();
+245
+}
+246
+
+247
+/* ---------- tonen ---------- */
+248
+function render(){
+249
+  world.querySelectorAll(".marker").forEach(m => m.remove());
+250
+
+251
+  const search = $("search").value.toLowerCase();
+252
+  const region = $("regionFilter").value;
+253
+  const category = $("categoryFilter").value;
+254
+  const openOnly = $("openOnly").checked;
+255
+
+256
+  markers.forEach(m => {
+257
+    const text = [m.name, m.region, m.desc, m.sub].join(" ").toLowerCase();
+258
+    if(search && !text.includes(search)) return;
+259
+    if(region && m.region !== region) return;
+260
+    if(category && m.category !== category) return;
+261
+    if(openOnly && m.visited) return;
+262
+
+263
+    const div = document.createElement("div");
+264
+    div.className = "marker " + m.category + (m.visited ? " visited" : "");
+265
+    div.style.left = m.x + "%";
+266
+    div.style.top  = m.y + "%";
+267
+    div.title = m.name;
+268
+    div.onclick = ev => { ev.stopPropagation(); showMarker(m); };
+269
+    world.appendChild(div);
+270
+  });
+271
+}
+272
+
+273
 function showMarker(m){
-
-document.getElementById("details").style.display="flex";
-
-document.getElementById("detailsBox").innerHTML = `
-<h2>${m.name}</h2>
-
-<p><b>Regio:</b> ${m.region}</p>
-
-<p><b>Categorie:</b> ${m.category}</p>
-
-<p><b>Subtype:</b> ${m.sub}</p>
-
-<p><b>Prioriteit:</b> ${m.priority}</p>
-
-<p><b>Status:</b>
-${m.visited ? '✅ Bezocht':'❌ Niet bezocht'}
-</p>
-
-<p>${m.desc}</p>
-
-<button onclick="deleteMarker(${m.id})">
-Verwijderen
-</button>
-
-<button onclick="
-document.getElementById('details').style.display='none'
-">
-Sluiten
-</button>
-`;
-
+274
+  $("details").style.display = "flex";
+275
+  $("detailsBox").innerHTML = `
+276
+    <h2>${esc(m.name)}</h2>
+277
+    <p><b>Regio:</b> ${esc(m.region)}</p>
+278
+    <p><b>Categorie:</b> ${esc(CATS[m.category] || m.category)}</p>
+279
+    <p><b>Subtype:</b> ${esc(m.sub)}</p>
+280
+    <p><b>Prioriteit:</b> ${esc(m.priority)}</p>
+281
+    <p><b>Status:</b> ${m.visited ? "✅ Bezocht" : "❌ Niet bezocht"}</p>
+282
+    <p>${esc(m.desc)}</p>
+283
+    <button onclick="toggleVisited(${Number(m.id)})">${m.visited ? "Markeer als niet bezocht" : "Markeer als bezocht"}</button>
+284
+    <button onclick="deleteMarker(${Number(m.id)})">Verwijderen</button>
+285
+    <button onclick="closeDetails()">Sluiten</button>`;
+286
 }
+287
+function closeDetails(){ $("details").style.display = "none"; }
+288
 
+289
+function toggleVisited(id){
+290
+  const m = markers.find(m => m.id === id);
+291
+  if(!m) return;
+292
+  m.visited = !m.visited;
+293
+  saveAll(); render(); showMarker(m);
+294
+}
+295
+function deleteMarker(id){
+296
+  if(!confirm("Marker verwijderen?")) return;
+297
+  markers = markers.filter(m => m.id !== id);
+298
+  saveAll(); closeDetails(); render();
+299
+}
+300
+
+301
+/* ---------- export / import ---------- */
+302
 function exportMarkers(){
-
-const blob =
-new Blob(
-[
-JSON.stringify(markers,null,2)
-],
-{
-type:"application/json"
+303
+  const blob = new Blob([JSON.stringify(markers, null, 2)], {type:"application/json"});
+304
+  const a = document.createElement("a");
+305
+  a.href = URL.createObjectURL(blob);
+306
+  a.download = "gta6-atlas-backup.json";
+307
+  a.click();
+308
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+309
 }
-);
+310
+$("importFile").onchange = e => {
+311
+  const file = e.target.files[0];
+312
+  if(!file) return;
+313
+  const reader = new FileReader();
+314
+  reader.onload = () => {
+315
+    try{
+316
+      const data = JSON.parse(reader.result);
+317
+      if(!Array.isArray(data)) throw new Error();
+318
+      const ids = new Set(markers.map(m => m.id));
+319
+      const nieuw = data.filter(m => m && typeof m.x === "number" && typeof m.y === "number" && !ids.has(m.id));
+320
+      markers = markers.concat(nieuw);
+321
+      saveAll(); render();
+322
+      alert(nieuw.length + " markers toegevoegd.");
+323
+    }catch(err){
+324
+      alert("Dit bestand is geen geldige Atlas-back-up.");
+325
+    }
+326
+    e.target.value = "";
+327
+  };
+328
+  reader.readAsText(file);
+329
+};
+330
 
-const a =
-document.createElement("a");
+331
+/* ---------- overig ---------- */
+332
+$("search").oninput = render;
+333
+$("regionFilter").onchange = render;
+334
+$("categoryFilter").onchange = render;
+335
+$("openOnly").onchange = render;
+336
 
-a.href =
-URL.createObjectURL(blob);
+337
+$("modal").addEventListener("click", e => { if(e.target === $("modal")) closeModal(); });
+338
+$("details").addEventListener("click", e => { if(e.target === $("details")) closeDetails(); });
+339
+document.addEventListener("keydown", e => { if(e.key === "Escape"){ closeModal(); closeDetails(); } });
+340
+window.addEventListener("resize", resetZoom);
+341
 
-a.download =
-"gta6-atlas-backup.json";
-
-a.click();
-
-}
-
-document
-.getElementById("search")
-.oninput = render;
-
-document
-.getElementById("regionFilter")
-.onchange = render;
-
-document
-.getElementById("categoryFilter")
-.onchange = render;
-
-document
-.getElementById("openOnly")
-.onchange = render;
-
+342
+if(map.complete && map.naturalWidth) resetZoom();
+343
+map.addEventListener("load", resetZoom);
+344
 render();
-
+345
 </script>
-
+346
 </body>
+347
 </html>
+348
